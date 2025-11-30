@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>강의록 사진집 생성기</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Malgun Gothic', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 600px;
+            width: 100%;
+            padding: 40px;
+            text-align: center;
+        }
+        
+        h1 {
+            font-size: 28px;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+        }
+        
+        .dropzone {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 60px 20px;
+            background: #f8f9ff;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+        }
+        
+        .dropzone.dragover {
+            background: #e8ecff;
+            border-color: #764ba2;
+            transform: scale(1.02);
+        }
+        
+        .dropzone-icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+        }
+        
+        .dropzone-text {
+            font-size: 18px;
+            color: #667eea;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+        
+        .dropzone-hint {
+            font-size: 14px;
+            color: #999;
+        }
+        
+        .file-input {
+            display: none;
+        }
+        
+        .processing {
+            display: none;
+            padding: 40px 20px;
+        }
+        
+        .processing.active {
+            display: block;
+        }
+        
+        .spinner {
+            width: 60px;
+            height: 60px;
+            margin: 0 auto 20px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .progress-text {
+            font-size: 16px;
+            color: #666;
+            margin-bottom: 10px;
+        }
+        
+        .stats {
+            display: inline-block;
+            background: #f0f0f0;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            color: #666;
+            margin-top: 10px;
+        }
+        
+        .error {
+            display: none;
+            background: #fee;
+            color: #c00;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+        
+        .error.active {
+            display: block;
+        }
+        
+        .result-frame {
+            display: none;
+            width: 100%;
+            height: 70vh;
+            border: none;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+        
+        .result-frame.active {
+            display: block;
+        }
+        
+        .btn-new {
+            display: none;
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: all 0.3s;
+        }
+        
+        .btn-new.active {
+            display: inline-block;
+        }
+        
+        .btn-new:hover {
+            background: #764ba2;
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📚 강의록 사진집 생성기</h1>
+        <p class="subtitle">PDF를 드래그하면 자동으로 사진집이 생성됩니다</p>
+        
+        <div class="dropzone" id="dropzone">
+            <div class="dropzone-icon">📄</div>
+            <div class="dropzone-text">PDF 파일을 드래그하세요</div>
+            <div class="dropzone-hint">또는 클릭하여 파일 선택</div>
+            <input type="file" id="fileInput" class="file-input" accept=".pdf">
+        </div>
+        
+        <div class="processing" id="processing">
+            <div class="spinner"></div>
+            <div class="progress-text" id="progressText">PDF 처리 중...</div>
+            <div class="stats" id="stats"></div>
+        </div>
+        
+        <div class="error" id="error"></div>
+        
+        <iframe class="result-frame" id="resultFrame" srcdoc=""></iframe>
+        
+        <button class="btn-new" id="btnNew">🔄 새로 만들기</button>
+    </div>
+
+    <script>
+        const dropzone = document.getElementById('dropzone');
+        const fileInput = document.getElementById('fileInput');
+        const processing = document.getElementById('processing');
+        const progressText = document.getElementById('progressText');
+        const stats = document.getElementById('stats');
+        const error = document.getElementById('error');
+        const resultFrame = document.getElementById('resultFrame');
+        const btnNew = document.getElementById('btnNew');
+        
+        // 드래그 앤 드롭
+        dropzone.addEventListener('click', () => fileInput.click());
+        
+        dropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropzone.classList.add('dragover');
+        });
+        
+        dropzone.addEventListener('dragleave', () => {
+            dropzone.classList.remove('dragover');
+        });
+        
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('dragover');
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+        
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+        
+        async function handleFile(file) {
+            if (!file.name.toLowerCase().endsWith('.pdf')) {
+                showError('PDF 파일만 업로드 가능합니다');
+                return;
+            }
+            
+            // UI 전환
+            dropzone.style.display = 'none';
+            processing.classList.add('active');
+            error.classList.remove('active');
+            resultFrame.classList.remove('active');
+            btnNew.classList.remove('active');
+            
+            const formData = new FormData();
+            formData.append('pdf', file);
+            
+            try {
+                progressText.textContent = '📤 PDF 업로드 중...';
+                
+                const response = await fetch('/process', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || '처리 중 오류 발생');
+                }
+                
+                const data = await response.json();
+                
+                // 성공
+                processing.classList.remove('active');
+                resultFrame.srcdoc = data.html;
+                resultFrame.classList.add('active');
+                btnNew.classList.add('active');
+                
+                console.log('완료:', data.stats);
+                
+            } catch (err) {
+                console.error(err);
+                processing.classList.remove('active');
+                showError(err.message);
+                dropzone.style.display = 'block';
+            }
+        }
+        
+        function showError(message) {
+            error.textContent = '❌ ' + message;
+            error.classList.add('active');
+        }
+        
+        btnNew.addEventListener('click', () => {
+            dropzone.style.display = 'block';
+            processing.classList.remove('active');
+            error.classList.remove('active');
+            resultFrame.classList.remove('active');
+            btnNew.classList.remove('active');
+            fileInput.value = '';
+        });
+    </script>
+</body>
+</html>
